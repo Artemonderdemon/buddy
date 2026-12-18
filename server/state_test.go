@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -66,5 +71,29 @@ func TestAppStateReviewStats(t *testing.T) {
 	per100 := stats["per100Words"].(map[string]float64)
 	if per100["past_tense"] != 1 {
 		t.Fatalf("per100 = %v", per100)
+	}
+}
+
+func TestExerciseAnswerFeedback(t *testing.T) {
+	state := newAppState()
+	account := state.login("demo", "Exercise")
+	mux := http.NewServeMux()
+	registerStateRoutes(mux, state)
+	body := bytes.NewBufferString(`{"category":"past_tense","answer":"I walked in the park yesterday"}`)
+	request := httptest.NewRequest(http.MethodPost, "/v1/exercise", body)
+	request.Header.Set("Authorization", "Bearer "+account.ID)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d", response.Code)
+	}
+	var result struct {
+		Feedback string `json:"feedback"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(result.Feedback, "Хорошая попытка") {
+		t.Fatalf("feedback = %q", result.Feedback)
 	}
 }

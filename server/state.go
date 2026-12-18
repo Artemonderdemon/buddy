@@ -430,10 +430,14 @@ func registerStateRoutes(mux *http.ServeMux, state *AppState) {
 		}
 		joined := strings.Join(input.Texts, " ")
 		words := strings.Fields(joined)
+		successText := "Недостаточно реплик для примера."
+		if len(input.Texts) > 0 && strings.TrimSpace(input.Texts[0]) != "" {
+			successText = strings.TrimSpace(input.Texts[0])
+		}
 		review := Review{
 			ConversationID: input.ConversationID,
 			AccountID:      account.ID,
-			Success:        "The speaker maintained a clear idea and used complete enough phrases to communicate it.",
+			Success:        successText,
 			Criteria: map[string]string{
 				"Грамматика":      "Недостаточно данных",
 				"Времена":         "Недостаточно данных",
@@ -443,9 +447,18 @@ func registerStateRoutes(mux *http.ServeMux, state *AppState) {
 			WordCount: len(words),
 		}
 		lower := strings.ToLower(joined)
+		if len(words) >= 5 {
+			review.Criteria["Грамматика"] = "Пример содержит достаточное число слов для проверки: " + successText
+		}
+		if len(words) >= 8 {
+			review.Criteria["Словарный запас"] = "Достаточно слов для оценки разнообразия: " + successText
+			review.Criteria["Связность"] = "Реплика достаточно развёрнута для оценки связности."
+		}
 		if strings.Contains(lower, " i go ") || strings.HasPrefix(lower, "i go ") || strings.Contains(lower, " i go to ") {
 			review.Error = &ReviewedError{Quote: "I go", Correction: "I went", Explanation: "Для завершенного действия в прошлом используйте Past Simple.", Category: "past_tense"}
 			review.Criteria["Времена"] = "Найдено изменение прошедшего времени"
+		} else if len(words) >= 5 {
+			review.Criteria["Времена"] = "Явного несогласования времён в примере не найдено."
 		}
 		state.addReview(review)
 		writeJSON(w, 200, review)
@@ -468,6 +481,7 @@ func registerStateRoutes(mux *http.ServeMux, state *AppState) {
 		}
 		var input struct {
 			Category string `json:"category"`
+			Answer   string `json:"answer"`
 		}
 		if decodeJSON(r, &input) != nil {
 			writeJSON(w, 400, map[string]string{"code": "invalid_request"})
@@ -477,7 +491,18 @@ func registerStateRoutes(mux *http.ServeMux, state *AppState) {
 		if input.Category != "past_tense" {
 			prompt = "Расскажите о своей привычке или недавнем опыте."
 		}
-		writeJSON(w, 200, map[string]string{"prompt": prompt, "category": input.Category, "feedback": "Ответьте одним или двумя предложениями, затем повторите попытку."})
+		answer := strings.TrimSpace(input.Answer)
+		feedback := "Ответьте одним или двумя предложениями, затем повторите попытку."
+		if answer != "" {
+			if input.Category == "past_tense" && strings.Contains(strings.ToLower(answer), " yesterday") {
+				feedback = "Хорошая попытка: ответ привязан ко вчерашнему дню. Проверьте Past Simple и повторите с новым глаголом."
+			} else if len(strings.Fields(answer)) >= 3 {
+				feedback = "Ответ достаточно развёрнут. Повторите попытку, сохранив основную трудность и добавив конкретную подробность."
+			} else {
+				feedback = "Ответ слишком короткий для обратной связи. Добавьте действие и подробность, затем повторите попытку."
+			}
+		}
+		writeJSON(w, 200, map[string]string{"prompt": prompt, "category": input.Category, "feedback": feedback})
 	})))
 
 }

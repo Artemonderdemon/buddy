@@ -19,6 +19,8 @@ header { flex-wrap: wrap; }
 .account-tools details { width:100%; }
 .memory-fact { display:flex; gap:8px; margin:6px 0; }
 .memory-fact input { flex:1; border:1px solid #c9c5ba; border-radius:8px; padding:8px; }
+.exercise-answer { display:flex; width:100%; gap:8px; }
+.exercise-answer input { flex:1; border:1px solid #c9c5ba; border-radius:8px; padding:8px; }
 .saved-conversation { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
 .saved-audio { display:flex; align-items:center; gap:8px; margin:6px 0; }
 .character-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0; border-bottom: 1px solid #dedbd2; }

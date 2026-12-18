@@ -64,6 +64,8 @@ export default function Home() {
   const [reviewText, setReviewText] = useState('');
   const [statsText, setStatsText] = useState('');
   const [exercisePrompt, setExercisePrompt] = useState('');
+  const [exerciseAnswer, setExerciseAnswer] = useState('');
+  const [exerciseCategory, setExerciseCategory] = useState('past_tense');
   const [savedConversations, setSavedConversations] = useState<Array<{ id: string; createdAt: string; turns: Array<{ transcript: string; reply: string; audio?: string }> }>>([]);
   const suggestedTopicIndex = useRef(-1);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -492,11 +494,24 @@ export default function Home() {
   };
 
   const startExercise = async (category = 'past_tense') => {
+    setExerciseCategory(category);
+    setExerciseAnswer('');
     if (!accountToken) {
       setExercisePrompt('Войдите в аккаунт, чтобы начать упражнение.');
       return;
     }
     const response = await authorizedFetch('/v1/exercise', { method: 'POST', body: JSON.stringify({ category }) });
+    if (!response.ok) return;
+    const result = await response.json() as { prompt: string; feedback: string };
+    setExercisePrompt(`${result.prompt}\n${result.feedback}`);
+  };
+
+  const submitExerciseAnswer = async () => {
+    if (!accountToken) return;
+    const response = await authorizedFetch('/v1/exercise', {
+      method: 'POST',
+      body: JSON.stringify({ category: exerciseCategory, answer: exerciseAnswer }),
+    });
     if (!response.ok) return;
     const result = await response.json() as { prompt: string; feedback: string };
     setExercisePrompt(`${result.prompt}\n${result.feedback}`);
@@ -694,6 +709,15 @@ export default function Home() {
       {reviewText && <pre>{reviewText}</pre>}
       {statsText && <pre>{statsText}</pre>}
       {exercisePrompt && <pre>{exercisePrompt}</pre>}
+      {exercisePrompt && <div className="exercise-answer">
+        <input
+          value={exerciseAnswer}
+          onChange={(event) => setExerciseAnswer(event.target.value)}
+          placeholder="Ответьте на упражнение..."
+          aria-label="Ответ на упражнение"
+        />
+        <button onClick={() => void submitExerciseAnswer()}>Отправить ответ</button>
+      </div>}
       {savedConversations.length > 0 && <details>
         <summary>Сохранённые разговоры</summary>
         {savedConversations.map((conversation) => <div className="saved-conversation" key={conversation.id}>
